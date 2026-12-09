@@ -129,3 +129,27 @@ def test_c5_should_send_identifiers_as_nonblank_strings(
         value = payload[field]
         assert isinstance(value, str), field
         assert value.strip(), field
+
+
+def test_c6_should_send_payload_matching_created_booking(
+    contract_context,
+    at
+):
+    # Arrange
+    ctx = contract_context
+    start, end = at("10:00"), at("11:00")
+
+    # Act
+    booking = ctx.service.create_booking("R1", "U1", start, end)
+
+    # Assert
+    payload = sent_payload(ctx.notifications.send_booking_created)
+    sent_start = datetime.fromisoformat(payload["startTime"])
+    sent_end = datetime.fromisoformat(payload["endTime"])
+
+    assert payload["bookingId"] == booking.booking_id == "B1"
+    assert payload["userId"] == booking.user_id == "U1"
+    assert payload["roomId"] == booking.room_id == "R1"
+    assert sent_start == booking.start_time == start
+    assert sent_end == booking.end_time == end
+    assert ctx.bookings[booking.booking_id] == booking
