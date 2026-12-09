@@ -112,3 +112,20 @@ def test_c4_should_send_ordered_timestamps_with_offsets(
     assert sent_start < sent_end
 
 
+def test_c5_should_send_identifiers_as_nonblank_strings(
+    contract_context,
+    at
+):
+    # Arrange
+    ctx = contract_context
+    start, end = at("10:00"), at("11:00")
+
+    # Act
+    ctx.service.create_booking("R1", "U1", start, end)
+
+    # Assert
+    payload = sent_payload(ctx.notifications.send_booking_created)
+    for field in ("userId", "bookingId", "roomId"):
+        value = payload[field]
+        assert isinstance(value, str), field
+        assert value.strip(), field
