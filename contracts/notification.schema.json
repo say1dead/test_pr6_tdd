@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:meeting-rooms:booking-created:v1",
+  "title": "BookingCreatedPayload",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "userId",
+    "bookingId",
+    "roomId",
+    "startTime",
+    "endTime"
+  ],
+  "properties": {
+    "userId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "bookingId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "roomId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "startTime": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "endTime": {
+      "$ref": "#/$defs/timestamp"
+    }
+  },
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

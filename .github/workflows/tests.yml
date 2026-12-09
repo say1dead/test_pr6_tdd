@@ -1,0 +1,123 @@
+name: Booking tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  detect:
+    name: Find test suites
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.suites.outputs.matrix }}
+      has_isolated: ${{ steps.suites.outputs.has_isolated }}
+      has_system: ${{ steps.suites.outputs.has_system }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Find test files
+        id: suites
+        shell: python {0}
+        run: |
+          import json
+          import os
+          from pathlib import Path
+
+          suites = ("unit", "api", "contract", "system")
+          present = {}
+          for suite in suites:
+              folder = Path("tests") / suite
+              present[suite] = any(
+                  path.is_file()
+                  and (path.match("test_*.py") or path.match("*_test.py"))
+                  for path in folder.rglob("*.py")
+              )
+          isolated = [suite for suite in suites[:-1] if present[suite]]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("matrix=" + json.dumps({"suite": isolated}) + "\n")
+              output.write(f"has_isolated={str(bool(isolated)).lower()}\n")
+              output.write(f"has_system={str(present['system']).lower()}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("## Test suites\n\n| Suite | Status |\n| --- | --- |\n")
+              for suite in suites:
+                  status = "Scheduled" if present[suite] else "Absent; not run"
+                  summary.write(f"| {suite} | {status} |\n")
+              if not any(present.values()):
+                  summary.write("\nNo test suites are present. This is scaffold validation, not TDD Green.\n")
+                  print("::notice::No test suites are present; test jobs will be skipped.")
+
+  isolated:
+    name: Tests (${{ matrix.suite }})
+    needs: detect
+    if: needs.detect.outputs.has_isolated == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.detect.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[test]"
+      - name: Run tests
+        env:
+          TEST_SUITE: ${{ matrix.suite }}
+        run: python -m pytest "tests/$TEST_SUITE" -v --tb=short
+
+  system:
+    name: Tests (system)
+    needs: detect
+    if: needs.detect.outputs.has_system == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-bookworm
+        env:
+          POSTGRES_DB: booking_test
+          POSTGRES_USER: booking
+          POSTGRES_PASSWORD: booking
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U booking -d booking_test"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://booking:booking@localhost:5433/booking_test
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install project and test dependencies
+        run: python -m pip install -e ".[test]"
+      - name: Run tests
+        run: python -m pytest tests/system -v --tb=short
