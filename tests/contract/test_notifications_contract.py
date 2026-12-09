@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import pytest
 
 from meeting_rooms.errors import BookingError, ErrorCode
@@ -84,4 +86,29 @@ def test_c3_should_skip_notification_on_booking_conflict(
     ctx.notifications.send_booking_created.assert_not_called()
     ctx.repository.add_booking.assert_not_called()
     assert ctx.bookings == { existing.booking_id: existing }
+
+
+def test_c4_should_send_ordered_timestamps_with_offsets(
+    contract_context,
+    notification_validator,
+    at
+):
+    # Arrange
+    ctx = contract_context
+    start, end = at("10:00"), at("11:00")
+
+    # Act
+    ctx.service.create_booking("R1", "U1", start, end)
+
+    # Assert
+    payload = sent_payload(ctx.notifications.send_booking_created)
+    notification_validator.validate(payload)
+
+    sent_start = datetime.fromisoformat(payload["startTime"])
+    sent_end = datetime.fromisoformat(payload["endTime"])
+
+    assert sent_start.utcoffset() is not None
+    assert sent_end.utcoffset() is not None
+    assert sent_start < sent_end
+
 
