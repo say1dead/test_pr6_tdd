@@ -3,6 +3,7 @@
 from meeting_rooms.models import Booking
 from meeting_rooms.ports import BookingCreatedPayload
 
+
 def serialize_booking_notification(booking: Booking) -> BookingCreatedPayload:
     """Map the booking to the five agreed camelCase fields."""
     return {

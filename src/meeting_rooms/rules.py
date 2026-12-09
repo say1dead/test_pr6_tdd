@@ -1,3 +1,13 @@
+"""Ownership, cancellation and overlap rules for booking operations.
+
+Creation interval, duration and working hours await the Unit test stage.
+"""
+
+from datetime import UTC, datetime, tzinfo
+
+from meeting_rooms.errors import BookingError, ErrorCode
+from meeting_rooms.models import Booking, BookingStatus
+
 """Time and ownership rules; cancellation and overlap await their tests."""
 
 from datetime import datetime, time, timedelta, timezone as datetime_timezone, tzinfo
@@ -18,6 +28,7 @@ def validate_time_interval(start_time: datetime, end_time: datetime) -> None:
     ):
         raise BookingError(ErrorCode.INVALID_TIME_INTERVAL)
 
+
 def validate_booking_duration(start_time: datetime, end_time: datetime) -> None:
     """Require inclusive 30-120 minutes; otherwise INVALID_BOOKING_DURATION."""
     duration = end_time.astimezone(datetime_timezone.utc) - start_time.astimezone(
@@ -25,6 +36,7 @@ def validate_booking_duration(start_time: datetime, end_time: datetime) -> None:
     )
     if not timedelta(minutes=30) <= duration <= timedelta(hours=2):
         raise BookingError(ErrorCode.INVALID_BOOKING_DURATION)
+
 
 def validate_working_hours(
     start_time: datetime, end_time: datetime, *, timezone: tzinfo
@@ -38,6 +50,7 @@ def validate_working_hours(
         or local_end.time() > time(20)
     ):
         raise BookingError(ErrorCode.OUTSIDE_WORKING_HOURS)
+
 
 def validate_booking_owner(booking: Booking, user_id: str) -> None:
     """Require matching owner; otherwise FORBIDDEN."""
