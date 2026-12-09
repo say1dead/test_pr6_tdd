@@ -1,6 +1,6 @@
-"""Business rule signatures. Every rule awaits Red tests."""
+"""Interval overlap rule; remaining validators await their tests."""
 
-from datetime import datetime, tzinfo
+from datetime import datetime, timezone as datetime_timezone, tzinfo
 
 from meeting_rooms.models import Booking
 
@@ -31,4 +31,9 @@ def intervals_overlap(
     second_start: datetime, second_end: datetime,
 ) -> bool:
     """Compare half-open intervals [start, end); touching endpoints are allowed."""
-    raise NotImplementedError("intervals_overlap")
+    return (
+        first_start.astimezone(datetime_timezone.utc)
+        < second_end.astimezone(datetime_timezone.utc)
+        and second_start.astimezone(datetime_timezone.utc)
+        < first_end.astimezone(datetime_timezone.utc)
+    )

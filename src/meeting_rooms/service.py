@@ -1,11 +1,14 @@
-"""Public booking operations. All four are intentionally unimplemented."""
+"""Booking operations over replaceable storage, clock and notifications."""
 
 from datetime import datetime
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from meeting_rooms.models import Booking
+from meeting_rooms.errors import BookingError, ErrorCode
+from meeting_rooms.models import Booking, BookingStatus
+from meeting_rooms.notifications import serialize_booking_notification
 from meeting_rooms.ports import BookingRepository, Clock, IdFactory, NotificationService
+from meeting_rooms.rules import intervals_overlap
 
 def new_booking_id() -> str:
     return str(uuid4())
@@ -35,7 +38,28 @@ class BookingService:
         Permit touching intervals and reuse of CANCELLED intervals.
         Rejection must not change storage or call notifications.
         """
-        raise NotImplementedError("create_booking")
+        with self.repository.transaction():
+            if self.repository.get_room(room_id) is None:
+                raise BookingError(ErrorCode.ROOM_NOT_FOUND)
+
+            for existing in self.repository.list_room_bookings(room_id):
+                if existing.status == BookingStatus.ACTIVE and intervals_overlap(
+                    start_time, end_time, existing.start_time, existing.end_time
+                ):
+                    raise BookingError(ErrorCode.BOOKING_CONFLICT)
+
+            booking = Booking(
+                booking_id=self.id_factory(),
+                room_id=room_id,
+                user_id=user_id,
+                start_time=start_time,
+                end_time=end_time,
+                status=BookingStatus.ACTIVE,
+            )
+            self.repository.add_booking(booking)
+
+        self.notifications.send_booking_created(serialize_booking_notification(booking))
+        return booking
 
     def get_booking(self, booking_id: str) -> Booking:
         """Return any saved status, or raise BookingError(NOT_FOUND)."""
