@@ -36,3 +36,17 @@ def test_c1_should_include_all_required_notification_fields(
     assert payload.keys() == FIELDS
     notification_validator.validate(payload)
 
+
+def test_c2_should_send_one_notification_on_successful_creation(
+    contract_context,
+    at
+):
+    # Arrange
+    ctx = contract_context
+    start, end = at("10:00"), at("11:00")
+
+    # Act
+    ctx.service.create_booking("R1", "U1", start, end)
+
+    # Assert
+    ctx.notifications.send_booking_created.assert_called_once()
