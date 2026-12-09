@@ -1,25 +1,10 @@
-"""Ownership, cancellation and overlap rules for booking operations.
-
-Creation interval, duration and working hours await the Unit test stage.
-"""
-
-from datetime import UTC, datetime, tzinfo
-
-from meeting_rooms.errors import BookingError, ErrorCode
-from meeting_rooms.models import Booking, BookingStatus
-
-"""Time and ownership rules; cancellation and overlap await their tests."""
+"""Booking time, ownership, cancellation and overlap rules."""
 
 from datetime import datetime, time, timedelta, timezone as datetime_timezone, tzinfo
 
 from meeting_rooms.errors import BookingError, ErrorCode
-from meeting_rooms.models import Booking
-"""Overlap and cancellation rules; creation-time validators await Unit tests."""
-
-from datetime import datetime, timezone as datetime_timezone, tzinfo
-
-from meeting_rooms.errors import BookingError, ErrorCode
 from meeting_rooms.models import Booking, BookingStatus
+
 
 def validate_time_interval(start_time: datetime, end_time: datetime) -> None:
     """Require start < end; otherwise INVALID_TIME_INTERVAL."""

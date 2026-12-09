@@ -1,7 +1,4 @@
-"""Booking operations with replaceable storage, clock and notifications.
-
-Creation time validators are added at the Unit stage.
-"""
+"""Booking operations with replaceable storage, clock and notifications."""
 
 from dataclasses import replace
 from datetime import datetime
@@ -12,7 +9,10 @@ from meeting_rooms.errors import BookingError, ErrorCode
 from meeting_rooms.models import Booking, BookingStatus
 from meeting_rooms.notifications import serialize_booking_notification
 from meeting_rooms.ports import BookingRepository, Clock, IdFactory, NotificationService
-from meeting_rooms.rules import intervals_overlap, validate_cancellation
+from meeting_rooms.rules import (
+    intervals_overlap, validate_booking_duration, validate_cancellation,
+    validate_time_interval, validate_working_hours,
+)
 
 def new_booking_id() -> str:
     return str(uuid4())
@@ -42,13 +42,9 @@ class BookingService:
             if self.repository.get_room(room_id) is None:
                 raise BookingError(ErrorCode.ROOM_NOT_FOUND)
 
-        Reject conflicting ACTIVE intervals in this room.
-        Permit touching intervals and reuse of CANCELLED intervals.
-        Rejection must not change storage or call notifications.
-        """
-        with self.repository.transaction():
-            if self.repository.get_room(room_id) is None:
-                raise BookingError(ErrorCode.ROOM_NOT_FOUND)
+            validate_time_interval(start_time, end_time)
+            validate_booking_duration(start_time, end_time)
+            validate_working_hours(start_time, end_time, timezone=self.timezone)
 
             for existing in self.repository.list_room_bookings(room_id):
                 if existing.status == BookingStatus.ACTIVE and intervals_overlap(
