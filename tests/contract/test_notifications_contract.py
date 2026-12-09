@@ -1,6 +1,10 @@
 import pytest
 
+from meeting_rooms.errors import BookingError, ErrorCode
+from meeting_rooms.models import Booking, BookingStatus
+
 pytestmark = pytest.mark.contract
+
 
 FIELDS = {
     "userId",
@@ -10,6 +14,7 @@ FIELDS = {
     "endTime",
 }
 
+
 def sent_payload(sender) -> dict[str, str]:
     sender.assert_called_once()
 
@@ -18,6 +23,7 @@ def sent_payload(sender) -> dict[str, str]:
 
     assert isinstance(payload, dict)
     return payload
+
 
 def test_c1_should_include_all_required_notification_fields(
     contract_context,
@@ -50,3 +56,32 @@ def test_c2_should_send_one_notification_on_successful_creation(
 
     # Assert
     ctx.notifications.send_booking_created.assert_called_once()
+
+
+def test_c3_should_skip_notification_on_booking_conflict(
+    contract_context,
+    at
+):
+    # Arrange
+    ctx = contract_context
+    existing = Booking(
+        booking_id = "B0",
+        room_id = "R1",
+        user_id = "U1",
+        start_time = at("10:00"),
+        end_time = at("11:00"),
+        status = BookingStatus.ACTIVE,
+    )
+    ctx.bookings[existing.booking_id] = existing
+    start, end = at("10:30"), at("11:30")
+
+    # Act
+    with pytest.raises(BookingError) as caught:
+        ctx.service.create_booking(existing.room_id, "U2", start, end)
+
+    # Assert
+    assert caught.value.code == ErrorCode.BOOKING_CONFLICT
+    ctx.notifications.send_booking_created.assert_not_called()
+    ctx.repository.add_booking.assert_not_called()
+    assert ctx.bookings == { existing.booking_id: existing }
+
