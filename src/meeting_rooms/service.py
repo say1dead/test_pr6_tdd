@@ -14,7 +14,6 @@ from meeting_rooms.notifications import serialize_booking_notification
 from meeting_rooms.ports import BookingRepository, Clock, IdFactory, NotificationService
 from meeting_rooms.rules import intervals_overlap, validate_cancellation
 
-
 def new_booking_id() -> str:
     return str(uuid4())
 
@@ -39,6 +38,14 @@ class BookingService:
         self, room_id: str, user_id: str, start_time: datetime, end_time: datetime
     ) -> Booking:
         """Save ACTIVE without conflicts, then notify after the transaction commits."""
+        with self.repository.transaction():
+            if self.repository.get_room(room_id) is None:
+                raise BookingError(ErrorCode.ROOM_NOT_FOUND)
+
+        Reject conflicting ACTIVE intervals in this room.
+        Permit touching intervals and reuse of CANCELLED intervals.
+        Rejection must not change storage or call notifications.
+        """
         with self.repository.transaction():
             if self.repository.get_room(room_id) is None:
                 raise BookingError(ErrorCode.ROOM_NOT_FOUND)
@@ -70,13 +77,16 @@ class BookingService:
         return booking
 
     def list_room_bookings(self, room_id: str) -> list[Booking]:
-        """Return both statuses for the requested room."""
+        """Return all room records; [] if empty, ROOM_NOT_FOUND if room is absent."""
         if self.repository.get_room(room_id) is None:
             raise BookingError(ErrorCode.ROOM_NOT_FOUND)
         return self.repository.list_room_bookings(room_id)
 
     def cancel_booking(self, booking_id: str, user_id: str) -> Booking:
-        """Keep the record with CANCELLED after checking owner, status and time."""
+        """Validate owner, ACTIVE and clock.now() < start; persist CANCELLED.
+
+        Preserve ID and other fields. Do not delete the record or notify.
+        """
         with self.repository.transaction():
             booking = self.get_booking(booking_id)
             validate_cancellation(booking, user_id, now=self.clock.now())

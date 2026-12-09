@@ -1,4 +1,4 @@
-"""Booking-created payload serialization and the replaceable delivery boundary."""
+"""Booking notification payload and the unconfigured delivery boundary."""
 
 from meeting_rooms.models import Booking
 from meeting_rooms.ports import BookingCreatedPayload
@@ -13,7 +13,6 @@ def serialize_booking_notification(booking: Booking) -> BookingCreatedPayload:
         "startTime": booking.start_time.isoformat(),
         "endTime": booking.end_time.isoformat(),
     }
-
 
 class UnconfiguredNotificationService:
     def send_booking_created(self, payload: BookingCreatedPayload) -> None:
